@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/ourcar_shop_payment_db?sslmode=verify-full&sslrootcert=${DB_SSL_ROOT_CERT}
+    username: ${DB_USERNAME:payment_user}
+    password: ${DB_PASSWORD}
+payment:
+  webhook:
+    secret: ${PAYMENT_WEBHOOK_SECRET}
+  aws:
+    region: ${AWS_REGION}
+    command-queue-url: ${PAYMENT_COMMAND_QUEUE_URL}
+    orchestrator-queue-url: ${ORCHESTRATOR_COMMAND_QUEUE_URL}
+    notification-queue-url: ${NOTIFICATION_COMMAND_QUEUE_URL}

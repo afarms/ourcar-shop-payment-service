@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: ourcar-shop-payment-service
+  profiles:
+    default: local
+  task:
+    scheduling:
+      pool:
+        size: 2
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+server:
+  port: ${SERVER_PORT:8084}
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+payment:
+  webhook:
+    tolerance: ${PAYMENT_WEBHOOK_TOLERANCE:PT5M}
+  mock:
+    base-url: ${PAYMENT_MOCK_BASE_URL:https://payments.example.com/p/}
