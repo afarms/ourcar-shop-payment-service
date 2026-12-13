@@ -32,3 +32,6 @@ payment:
     tolerance: ${PAYMENT_WEBHOOK_TOLERANCE:PT5M}
   mock:
     base-url: ${PAYMENT_MOCK_BASE_URL:https://payments.example.com/p/}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

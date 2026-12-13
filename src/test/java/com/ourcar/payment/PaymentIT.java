@@ -77,6 +77,25 @@ class PaymentIT {
     }
 
     @Test
+    void publishesSwaggerUiAndDocumentsTheSignedWebhook() throws Exception {
+        //arrange
+        var docsRequest = get("/v3/api-docs");
+        var uiRequest = get("/swagger-ui.html");
+
+        //act
+        var docs = mvc.perform(docsRequest);
+        var ui = mvc.perform(uiRequest);
+
+        //assert
+        docs.andExpect(status().isOk())
+                .andExpect(jsonPath("$.servers[0].url").value("/"))
+                .andExpect(jsonPath("$.paths['/api/v1/webhooks/payments'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/webhooks/payments'].post.parameters[*].name",
+                        org.hamcrest.Matchers.containsInAnyOrder("X-Webhook-Timestamp", "X-Webhook-Signature")));
+        ui.andExpect(status().isFound()).andExpect(redirectedUrl("/swagger-ui/index.html"));
+    }
+
+    @Test
     void createsOnePaymentAndNotificationAcrossBothKindsOfReplay() throws Exception {
         //arrange
         var ids = new Ids();
