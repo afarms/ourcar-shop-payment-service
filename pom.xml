@@ -14,6 +14,7 @@
     <java.version>21</java.version>
     <archunit.version>1.4.1</archunit.version>
     <aws.sdk.version>2.55.1</aws.sdk.version>
+    <springdoc.version>2.10.1</springdoc.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -30,6 +31,7 @@
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sqs</artifactId></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sts</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
     <dependency><groupId>org.liquibase</groupId><artifactId>liquibase-core</artifactId></dependency>
