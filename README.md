@@ -31,7 +31,7 @@ O webhook retorna `204` ao aplicar ou reaproveitar o resultado, `401` para assin
 | Fila | Contrato v1 |
 | --- | --- |
 | `payment-command-queue` | Recebe `CreatePayment` e `CancelPayment` |
-| `notification-command-queue` | Recebe `SendEmail(PAYMENT_CODE)` com `buyerEmail`, código, URL mock e prazo |
+| `notification-command-queue` | O Payment publica `SendEmail(PAYMENT_CODE)` com `buyerEmail`, código, URL mock e prazo para envio SMTP pela Notification Lambda |
 | `orchestrator-command-queue` | Recebe `PaymentApproved`, `PaymentFailed(PAYMENT_DECLINED)` e `SagaActionApplied(CancelPayment)` |
 
 O cancelamento devolve `VOIDED`, `REFUNDED` ou `NO_CHARGE`. Sem cobrança, o cancelamento persiste um bloqueio para o `CreatePayment` tardio. Uma aprovação de cobrança já cancelada ou registrada pelo gateway a partir do prazo é estornada no mock e emitida para reconciliação pelo orquestrador. O pagamento permanece `REFUNDED`. As respostas do webhook usam a revisão de `CreatePayment`. A confirmação de cancelamento repete a revisão e inclui o ID do `CancelPayment`. O orquestrador continua responsável por emitir `PaymentFailed(PAYMENT_EXPIRED)`.
