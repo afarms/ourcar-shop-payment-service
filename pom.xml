@@ -12,6 +12,9 @@
   <description>OurCar mock payment service</description>
   <properties>
     <java.version>21</java.version>
+    <sonar.organization>afarms</sonar.organization>
+    <sonar.projectKey>afarms_ourcar-shop-payment-service</sonar.projectKey>
+    <sonar.host.url>https://sonarcloud.io</sonar.host.url>
     <archunit.version>1.4.1</archunit.version>
     <aws.sdk.version>2.55.1</aws.sdk.version>
     <springdoc.version>2.10.1</springdoc.version>
@@ -42,6 +45,25 @@
     <dependency><groupId>org.testcontainers</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
+    <plugin>
+      <groupId>org.jacoco</groupId>
+      <artifactId>jacoco-maven-plugin</artifactId>
+      <version>0.8.14</version>
+      <configuration>
+        <append>true</append>
+      </configuration>
+      <executions>
+        <execution>
+          <id>coverage-agent</id>
+          <goals><goal>prepare-agent</goal></goals>
+        </execution>
+        <execution>
+          <id>coverage-report</id>
+          <phase>verify</phase>
+          <goals><goal>report</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
     <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
   </plugins></build>
   <profiles><profile>

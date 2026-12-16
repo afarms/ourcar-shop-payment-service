@@ -47,6 +47,17 @@ mvn -B test
 mvn -B -Pintegration verify
 ```
 
+### Cobertura com JaCoCo e SonarQube Cloud
+
+Com Java 21 e Docker em execução, rode `mvn -B -Pintegration clean verify`. O JaCoCo reúne os testes unitários e o `PaymentIT` com PostgreSQL descartável. Abra `target/site/jacoco/index.html` para navegar por classe. O scanner importa `target/site/jacoco/jacoco.xml`. Para medir só os testes unitários, use `mvn -B clean verify`.
+
+1. No [projeto do Payment](https://sonarcloud.io/dashboard?id=afarms_ourcar-shop-payment-service), acesse **Administration → Analysis Method** e desative **Automatic Analysis** para usar a análise via CI.
+2. Gere um token em **My Account → Security** no SonarQube Cloud. No GitHub, salve-o como `SONAR_TOKEN` em **Settings → Secrets and variables → Actions → New repository secret**. Nunca grave o valor no código.
+3. Com o [workflow de CI](.github/workflows/ci.yml) na `main`, abra **Actions → CI · ourcar-shop-payment-service → Run workflow** e selecione `main`. Confira a etapa do scanner e procure `JaCoCo XML Report Importer` no log.
+4. Em **Measures → Coverage**, selecione **Overall Code** para o projeto inteiro ou **New Code** para alterações recentes. O artefato `jacoco-payment` contém o relatório HTML e o XML.
+
+O CI publica a análise em pushes e execuções manuais na `main` e em PRs internos para `main`. Sem token ou em PRs de forks, apenas os testes e o relatório do GitHub Actions ficam disponíveis.
+
 O perfil `local` usa PostgreSQL em `localhost:5435`, sem clientes AWS. Defina `PAYMENT_WEBHOOK_SECRET` com pelo menos 32 bytes UTF-8 para habilitar validação de assinaturas locais. Com o segredo vazio, o serviço rejeita o webhook. Em produção o segredo é obrigatório. O perfil de integração usa PostgreSQL 17 via Testcontainers.
 
 | Variável | Valor |

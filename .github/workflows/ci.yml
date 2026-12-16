@@ -1,6 +1,8 @@
 name: CI · ourcar-shop-payment-service
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -19,11 +21,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
           cache: 'maven'
-      - name: Compile and run unit tests
-        run: mvn -B test
+      - name: Run unit and integration tests with JaCoCo
+        run: mvn -B -Pintegration clean verify
+      - name: Publish JaCoCo HTML and XML
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-payment
+          path: target/site/jacoco/
+          if-no-files-found: error
+      - name: Analyze main and internal pull requests with SonarQube Cloud
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::warning::SONAR_TOKEN missing. JaCoCo report is available as an artifact only."
+            exit 0
+          fi
+          test -s target/site/jacoco/jacoco.xml
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar
