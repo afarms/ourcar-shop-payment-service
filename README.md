@@ -1,6 +1,12 @@
 # ourcar-shop-payment-service
 
-Pagamento e estorno simulados em Java 21, Spring Boot 3.5.16, PostgreSQL, Liquibase e SQS. O núcleo Java mantém as regras de transição. O controller interno recebe dados tipados e o presenter produz envelopes v1. Os adapters implementam os gateways e os repositórios JDBC concentram SQL e locks.
+Serviço responsável por envio de pagamento em Java 21, Spring Boot 3.5.16, PostgreSQL, Liquibase e SQS. 
+
+O core mantém as regras de transição. <br>
+O controller interno recebe dados tipados e o presenter produz envelopes.<br>
+Os adapters implementam os gateways e os repositórios JDBC concentram SQL e locks.
+
+O serviço de webhooks e link de pagamento estão mocados pois não foi realizado integração com um gateway de pagamento real.
 
 ## Webhook do gateway simulado
 
@@ -17,7 +23,8 @@ Pagamento e estorno simulados em Java 21, Spring Boot 3.5.16, PostgreSQL, Liquib
 }
 ```
 
-Use `APPROVED` ou `DECLINED` e o valor congelado do pagamento. `eventId` identifica o evento do gateway. `occurredAt` é o horário UTC da decisão, que pode anteceder a entrega. O gateway assina o corpo original com os cabeçalhos abaixo.
+Use `APPROVED` ou `DECLINED` e o valor congelado do pagamento, `eventId` identifica o evento do gateway, `occurredAt` é o horário UTC da decisão, que pode anteceder a entrega. 
+<br> O gateway assina o corpo original com os cabeçalhos abaixo.
 
 | Cabeçalho | Valor |
 | --- | --- |
@@ -28,15 +35,24 @@ O webhook retorna `204` ao aplicar ou reaproveitar o resultado, `401` para assin
 
 ## Mensageria e banco
 
-| Fila | Contrato v1 |
+| Fila | Contrato |
 | --- | --- |
 | `payment-command-queue` | Recebe `CreatePayment` e `CancelPayment` |
 | `notification-command-queue` | O Payment publica `SendEmail(PAYMENT_CODE)` com `buyerEmail`, código, URL mock e prazo para envio SMTP pela Notification Lambda |
 | `orchestrator-command-queue` | Recebe `PaymentApproved`, `PaymentFailed(PAYMENT_DECLINED)` e `SagaActionApplied(CancelPayment)` |
 
-O cancelamento devolve `VOIDED`, `REFUNDED` ou `NO_CHARGE`. Sem cobrança, o cancelamento persiste um bloqueio para o `CreatePayment` tardio. Uma aprovação de cobrança já cancelada ou registrada pelo gateway a partir do prazo é estornada no mock e emitida para reconciliação pelo orquestrador. O pagamento permanece `REFUNDED`. As respostas do webhook usam a revisão de `CreatePayment`. A confirmação de cancelamento repete a revisão e inclui o ID do `CancelPayment`. O orquestrador continua responsável por emitir `PaymentFailed(PAYMENT_EXPIRED)`.
+O cancelamento devolve `VOIDED`, `REFUNDED` ou `NO_CHARGE`.<br> 
+Sem cobrança, o cancelamento persiste um bloqueio para o `CreatePayment` tardio.<br> 
+Uma aprovação de cobrança já cancelada ou registrada pelo gateway a partir do prazo é estornada no mock e emitida para reconciliação pelo orquestrador. O pagamento permanece `REFUNDED`.<br>
+As respostas do webhook usam a revisão de `CreatePayment`. <br>
+A confirmação de cancelamento repete a revisão e inclui o ID do `CancelPayment`.<br>
+O orquestrador continua responsável por emitir `PaymentFailed(PAYMENT_EXPIRED)`.
 
-A migration `000001_create_payments.sql` cria `payments`, com unicidade de SAGA, estados e timestamps. A `000002_create_payment_messages.sql` cria `payment_inbox`, `payment_webhook_events` e `payment_outbox`. O lock de linha serializa webhook e cancelamento. Inbox, mutação e outbox compartilham o commit. O SQS de entrada é confirmado depois da transação, e a outbox reutiliza o mesmo ID e corpo em retries. Logs de falha usam identificadores e tipos de erro, com e-mail, segredo e conteúdo das mensagens omitidos.
+A migration `000001_create_payments.sql` cria `payments`, com unicidade de SAGA, estados e timestamps. <br>
+A `000002_create_payment_messages.sql` cria `payment_inbox`, `payment_webhook_events` e `payment_outbox`.<br> 
+O lock de linha serializa webhook e cancelamento. Inbox, mutação e outbox compartilham o commit.<br> 
+O SQS de entrada é confirmado depois da transação, e a outbox reutiliza o mesmo ID e corpo em retries. <br>
+Logs de falha usam identificadores e tipos de erro, com e-mail, segredo e conteúdo das mensagens omitidos.
 
 ## Execução e produção
 
@@ -51,25 +67,13 @@ mvn -B -Pintegration verify
 
 Com Java 21 e Docker em execução, rode `mvn -B -Pintegration clean verify`. O JaCoCo reúne os testes unitários e o `PaymentIT` com PostgreSQL descartável. Abra `target/site/jacoco/index.html` para navegar por classe. O scanner importa `target/site/jacoco/jacoco.xml`. Para medir só os testes unitários, use `mvn -B clean verify`.
 
-1. No [projeto do Payment](https://sonarcloud.io/dashboard?id=afarms_ourcar-shop-payment-service), acesse **Administration → Analysis Method** e desative **Automatic Analysis** para usar a análise via CI.
-2. Gere um token em **My Account → Security** no SonarQube Cloud. No GitHub, salve-o como `SONAR_TOKEN` em **Settings → Secrets and variables → Actions → New repository secret**. Nunca grave o valor no código.
-3. Com o [workflow de CI](.github/workflows/ci.yml) na `main`, abra **Actions → CI · ourcar-shop-payment-service → Run workflow** e selecione `main`. Confira a etapa do scanner e procure `JaCoCo XML Report Importer` no log.
-4. Em **Measures → Coverage**, selecione **Overall Code** para o projeto inteiro ou **New Code** para alterações recentes. O artefato `jacoco-payment` contém o relatório HTML e o XML.
 
-### Validação e publicação
+### Publicação
 
-| Evento | O que o GitHub Actions executa |
-| --- | --- |
-| Abertura ou atualização de PR | O CI executa os testes e gera o JaCoCo. PRs internos para `main` também aguardam o Quality Gate. Forks e Dependabot fazem apenas testes e cobertura. |
-| Push na `main` após merge ou atualização direta | O [CI/CD](.github/workflows/cd.yml) chama o CI para validar o commit integrado. Só após aprovação publica no ECR e atualiza o EKS. |
-| Execução manual de `ci.yml` na `main` | Valida a versão e atualiza o Sonar sem publicar imagem. |
-| Execução manual de `cd.yml` na `main` | Repete a validação antes de publicar. Desmarque `deploy_to_eks` para publicar apenas no ECR. |
-
-Na `main`, falhas nos testes, ausência de `SONAR_TOKEN`, reprovação do Quality Gate ou espera superior a 300 s pelo resultado impedem a publicação. O PR mede o código novo e a análise da `main` atualiza o projeto integrado. Para exigir a validação antes do merge, configure o check **Java 21 / Maven** como obrigatório na regra da `main`.
-
-O CI guarda o JAR por sete dias. O CD baixa o artefato da mesma execução e monta a imagem com o estágio `verified` do Dockerfile. Se a tag imutável do commit já existir no ECR, o CD reutiliza essa imagem. O comando local `docker build .` continua compilando a aplicação a partir do código-fonte.
-
-O perfil `local` usa PostgreSQL em `localhost:5435`, sem clientes AWS. Defina `PAYMENT_WEBHOOK_SECRET` com pelo menos 32 bytes UTF-8 para habilitar validação de assinaturas locais. Com o segredo vazio, o serviço rejeita o webhook. Em produção o segredo é obrigatório. O perfil de integração usa PostgreSQL 17 via Testcontainers.
+O perfil `local` usa PostgreSQL em `localhost:5435`, sem clientes AWS.<br>
+Defina `PAYMENT_WEBHOOK_SECRET` com pelo menos 32 bytes UTF-8 para habilitar validação de assinaturas locais, com o segredo vazio, o serviço rejeita o webhook. <br> 
+Em produção o segredo é obrigatório. <br>
+O perfil de integração usa PostgreSQL 17 via Testcontainers.
 
 | Variável | Valor |
 | --- | --- |
@@ -85,4 +89,3 @@ O perfil `local` usa PostgreSQL em `localhost:5435`, sem clientes AWS. Defina `P
 | `PAYMENT_MOCK_BASE_URL` | Base HTTPS com barra final, padrão `https://payments.example.com/p/` |
 | `SERVER_PORT` | Padrão `8084` |
 
-O perfil `prod` conecta a `ourcar_shop_payment_db` com `sslmode=verify-full` e usa as credenciais da role IRSA. As probes são `/actuator/health/liveness` e `/actuator/health/readiness`. A readiness inclui o PostgreSQL.
