@@ -56,7 +56,18 @@ Com Java 21 e Docker em execução, rode `mvn -B -Pintegration clean verify`. O 
 3. Com o [workflow de CI](.github/workflows/ci.yml) na `main`, abra **Actions → CI · ourcar-shop-payment-service → Run workflow** e selecione `main`. Confira a etapa do scanner e procure `JaCoCo XML Report Importer` no log.
 4. Em **Measures → Coverage**, selecione **Overall Code** para o projeto inteiro ou **New Code** para alterações recentes. O artefato `jacoco-payment` contém o relatório HTML e o XML.
 
-O CI publica a análise em pushes e execuções manuais na `main` e em PRs internos para `main`. Sem token ou em PRs de forks, apenas os testes e o relatório do GitHub Actions ficam disponíveis.
+### Validação e publicação
+
+| Evento | O que o GitHub Actions executa |
+| --- | --- |
+| Abertura ou atualização de PR | O CI executa os testes e gera o JaCoCo. PRs internos para `main` também aguardam o Quality Gate. Forks e Dependabot fazem apenas testes e cobertura. |
+| Push na `main` após merge ou atualização direta | O [CI/CD](.github/workflows/cd.yml) chama o CI para validar o commit integrado. Só após aprovação publica no ECR e atualiza o EKS. |
+| Execução manual de `ci.yml` na `main` | Valida a versão e atualiza o Sonar sem publicar imagem. |
+| Execução manual de `cd.yml` na `main` | Repete a validação antes de publicar. Desmarque `deploy_to_eks` para publicar apenas no ECR. |
+
+Na `main`, falhas nos testes, ausência de `SONAR_TOKEN`, reprovação do Quality Gate ou espera superior a 300 s pelo resultado impedem a publicação. O PR mede o código novo e a análise da `main` atualiza o projeto integrado. Para exigir a validação antes do merge, configure o check **Java 21 / Maven** como obrigatório na regra da `main`.
+
+O CI guarda o JAR por sete dias. O CD baixa o artefato da mesma execução e monta a imagem com o estágio `verified` do Dockerfile. Se a tag imutável do commit já existir no ECR, o CD reutiliza essa imagem. O comando local `docker build .` continua compilando a aplicação a partir do código-fonte.
 
 O perfil `local` usa PostgreSQL em `localhost:5435`, sem clientes AWS. Defina `PAYMENT_WEBHOOK_SECRET` com pelo menos 32 bytes UTF-8 para habilitar validação de assinaturas locais. Com o segredo vazio, o serviço rejeita o webhook. Em produção o segredo é obrigatório. O perfil de integração usa PostgreSQL 17 via Testcontainers.
 
