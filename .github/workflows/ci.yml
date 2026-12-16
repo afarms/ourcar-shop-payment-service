@@ -1,17 +1,19 @@
 name: CI · ourcar-shop-payment-service
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-payment-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -37,13 +39,23 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: error
       - name: Analyze main and internal pull requests with SonarQube Cloud
-        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           if [ -z "$SONAR_TOKEN" ]; then
-            echo "::warning::SONAR_TOKEN missing. JaCoCo report is available as an artifact only."
-            exit 0
+            echo "::error::SONAR_TOKEN is required for SonarQube Cloud analysis."
+            exit 1
           fi
           test -s target/site/jacoco/jacoco.xml
-          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+            -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
+      - name: Save verified application for deployment
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-jar-${{ github.sha }}
+          path: target/ourcar-shop-payment-service-*.jar
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
